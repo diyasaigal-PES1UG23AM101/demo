@@ -1,0 +1,2667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Infrastructure Management System (IIMS)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <style>
+        .alert-banner {
+            animation: slideDown 0.3s ease-out;
+        }
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        /* Mobile responsiveness for tables */
+        @media (max-width: 768px) {
+            .table-container {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            .table-container table {
+                min-width: 800px;
+            }
+            .mobile-stack {
+                display: block;
+            }
+            .mobile-stack > * {
+                margin-bottom: 0.5rem;
+            }
+        }
+        .qr-code-placeholder {
+            width: 200px;
+            height: 200px;
+            border: 2px dashed #ccc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f9fafb;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Login Page (ITM-SR-002) -->
+    <div id="loginPage" class="fixed inset-0 bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-2xl p-8 w-full max-w-md mx-4">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">IIMS Login</h1>
+                <p class="text-gray-600">IT Infrastructure Management System</p>
+            </div>
+            <form id="loginForm" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Username</label>
+                    <input type="text" id="loginUsername" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Enter username" required>
+                    <p class="text-xs text-gray-500 mt-1">Try: admin, itstaff, or employee</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                    <input type="password" id="loginPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Enter password" required>
+                    <p class="text-xs text-gray-500 mt-1">Passwords: admin123, it123, emp123</p>
+                </div>
+                <div id="mfaSection" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">MFA Code (Admin Only)</label>
+                    <input type="text" id="mfaCode" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Enter MFA code" maxlength="6">
+                    <p class="text-xs text-gray-500 mt-1">Mock MFA Code: 123456</p>
+                </div>
+                <div id="loginError" class="hidden text-red-600 text-sm"></div>
+                <button type="submit" class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Login
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Application (Hidden until login) -->
+    <div id="mainApp" class="hidden">
+        <!-- Alert Banner (Non-dismissible) -->
+        <div id="alertBanner" class="hidden alert-banner fixed top-0 left-0 right-0 z-50 bg-red-600 text-white py-3 px-4 shadow-lg">
+            <div class="container mx-auto flex items-center">
+                <svg class="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                </svg>
+                <span class="font-semibold">Critical Alert: System health issues detected!</span>
+            </div>
+        </div>
+
+        <!-- Main Container -->
+        <div class="container mx-auto px-2 sm:px-4 py-4 sm:py-8 pt-16 sm:pt-20">
+            <!-- Header -->
+            <header class="mb-4 sm:mb-8">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
+                    <h1 class="text-2xl sm:text-4xl font-bold text-gray-800">IT Infrastructure Management System</h1>
+                    <div class="flex items-center space-x-4 w-full sm:w-auto">
+                        <span id="userName" class="text-sm text-gray-700"></span>
+                        <button id="logoutBtn" class="px-3 sm:px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm">
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Section (ITM-F-060) -->
+            <section id="dashboard" class="mb-6 sm:mb-8">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Dashboard</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+                    <div class="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+                        <div class="text-xs sm:text-sm text-gray-600 mb-1">Total Assets</div>
+                        <div class="text-2xl sm:text-3xl font-bold text-blue-600" id="metricTotalAssets">-</div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+                        <div class="text-xs sm:text-sm text-gray-600 mb-1">Licenses Expiring Soon</div>
+                        <div class="text-2xl sm:text-3xl font-bold text-orange-600" id="metricLicensesExpiring">-</div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+                        <div class="text-xs sm:text-sm text-gray-600 mb-1">Hardware Health Alerts</div>
+                        <div class="text-2xl sm:text-3xl font-bold text-red-600" id="metricHardwareAlerts">-</div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+                        <div class="text-xs sm:text-sm text-gray-600 mb-1">Backup Failures</div>
+                        <div class="text-2xl sm:text-3xl font-bold text-red-600" id="metricBackupFailures">-</div>
+                    </div>
+                    <div class="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+                        <div class="text-xs sm:text-sm text-gray-600 mb-1">Network Events</div>
+                        <div class="text-2xl sm:text-3xl font-bold text-yellow-600" id="metricNetworkEvents">-</div>
+                    </div>
+                </div>
+
+                <!-- Reporting & Analytics Section (ITM-F-061) -->
+                <div class="bg-white p-4 sm:p-6 rounded-lg shadow-md mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Reporting & Analytics - Asset Distribution by Department</h3>
+                    <div id="analyticsChart" class="space-y-3">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <button id="generateReportBtn" class="px-4 sm:px-6 py-2 bg-indigo-600 text-white rounded-lg text-sm sm:text-base hover:bg-indigo-700 hidden">
+                            View Reports (ITM-F-061)
+                        </button>
+                        <button id="downloadReportCsvBtn" class="px-4 sm:px-6 py-2 bg-green-600 text-white rounded-lg text-sm sm:text-base hover:bg-green-700 hidden">
+                            Download CSV
+                    </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Asset Management Section (ITM-F-001) -->
+            <section id="assets" class="mb-6 sm:mb-8">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                    <h2 class="text-xl sm:text-2xl font-semibold text-gray-800">Asset Management</h2>
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button id="downloadEmployeeAssetsBtn" class="px-3 sm:px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm sm:text-base hidden">
+                            Download Employee Report
+                        </button>
+                        <button id="addAssetBtn" class="px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm sm:text-base">
+                            + Add Asset
+                        </button>
+                    </div>
+                </div>
+                <div id="assetFilters" class="hidden w-full sm:w-auto flex flex-col sm:flex-row gap-2 mb-4">
+                    <div>
+                        <label for="assetFilterType" class="block text-xs font-semibold text-gray-600 mb-1">Asset Type</label>
+                        <select id="assetFilterType" class="px-3 py-2 border border-gray-300 rounded text-sm">
+                            <option value="">All</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="assetFilterUser" class="block text-xs font-semibold text-gray-600 mb-1">Assigned User</label>
+                        <select id="assetFilterUser" class="px-3 py-2 border border-gray-300 rounded text-sm">
+                            <option value="">All</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button id="assetFilterApply" class="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
+                            Apply Filters
+                        </button>
+                    </div>
+                </div>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Asset ID</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Assigned User</th>
+                            <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Purchase Date</th>
+                            <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Warranty Expiry</th>
+                            <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Department</th>
+                            <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                <th id="assetActionsHeader" class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assetsTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Employee Alerts Section -->
+            <section id="employeeAlertsSection" class="mb-6 sm:mb-8 hidden">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Asset Alerts</h2>
+                <div id="employeeAlertsContent" class="bg-white rounded-lg shadow-md p-4 sm:p-6 text-sm text-gray-600 space-y-3">
+                    <p>No upcoming warranty expirations.</p>
+                </div>
+            </section>
+
+            <!-- Employee Complaint Section -->
+            <section id="employeeComplaintSection" class="mb-6 sm:mb-8 hidden">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Report Asset Issue</h2>
+                <div class="bg-white rounded-lg shadow-md p-4 sm:p-6">
+                    <form id="employeeComplaintForm" class="space-y-4">
+                        <div>
+                            <label for="complaintAssetSelect" class="block text-sm font-medium text-gray-700 mb-1">Select Asset</label>
+                            <select id="complaintAssetSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500">
+                                <option value="">No assets available</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="complaintIssue" class="block text-sm font-medium text-gray-700 mb-1">Describe the Issue</label>
+                            <textarea id="complaintIssue" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Provide as much detail as possible"></textarea>
+                        </div>
+                        <div id="employeeComplaintMessage" class="hidden text-sm font-semibold"></div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+                                Submit Complaint
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- License Management Section (ITM-F-010) -->
+            <section id="licenses" class="mb-6 sm:mb-8">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                    <h2 class="text-xl sm:text-2xl font-semibold text-gray-800">License Management</h2>
+                    <button id="addLicenseBtn" class="px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm sm:text-base">
+                        + Add License
+                    </button>
+                </div>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">License ID</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Software Name</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">License Key</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Seats (Used/Total)</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Expiry Date</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Compliance</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="licensesTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Hardware Health Monitoring Section (ITM-F-020) -->
+            <section id="hardware" class="mb-6 sm:mb-8">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                    <h2 class="text-xl sm:text-2xl font-semibold text-gray-800">Hardware Health Monitoring</h2>
+                    <button id="addHardwareBtn" class="px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm sm:text-base hidden">
+                        + Add Hardware Record
+                    </button>
+                </div>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Device ID</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">CPU Load (%)</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Memory Util (%)</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Overheating</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last Check</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                <th id="assetActionsHeader" class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hardwareTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Network Usage Monitoring Section (ITM-F-030) -->
+            <section id="network" class="mb-6 sm:mb-8">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                    <h2 class="text-xl sm:text-2xl font-semibold text-gray-800">Network Usage Monitoring</h2>
+                    <button id="addNetworkBtn" class="px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm sm:text-base hidden">
+                        + Add Network Record
+                    </button>
+                </div>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Device ID</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Bandwidth (MB)</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Downtime</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Abnormal Traffic</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="networkTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Backup & Recovery Monitoring Section (ITM-F-040) -->
+            <section id="backup" class="mb-6 sm:mb-8">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                    <h2 class="text-xl sm:text-2xl font-semibold text-gray-800">Backup & Recovery Monitoring</h2>
+                </div>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Job ID</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Asset ID</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last Run Date</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Alert Reason</th>
+                            <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Technician Comment</th>
+                            </tr>
+                        </thead>
+                        <tbody id="backupTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Complaints Review Section (IT Staff) -->
+            <section id="complaintsSection" class="mb-6 sm:mb-8 hidden">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Employee Complaints</h2>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Submitted</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Asset</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Employee</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Issue</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="complaintsTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+                <p id="complaintsEmptyState" class="hidden text-sm text-gray-500 mt-2">No complaints submitted yet.</p>
+            </section>
+
+            <!-- User Management Section (Admin Only) -->
+            <section id="userManagement" class="mb-6 sm:mb-8 hidden">
+                <div class="bg-white rounded-lg shadow-md p-4 sm:p-6">
+                    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+                        <div class="flex-1">
+                            <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">User Management</h2>
+                            <p class="text-sm text-gray-600 mb-4">Create IT Staff and Employee accounts directly from the admin panel.</p>
+                            <form id="userCreateForm" class="space-y-4">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+                                        <input type="text" id="userCreateUsername" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Display Name</label>
+                                        <input type="text" id="userCreateName" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" placeholder="Optional">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                                        <input type="password" id="userCreatePassword" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                                        <select id="userCreateRole" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                                            <option value="IT Staff">IT Staff</option>
+                                            <option value="Employee">Employee</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="flex items-center">
+                                    <input type="checkbox" id="userCreateMfa" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                    <label for="userCreateMfa" class="ml-2 text-sm text-gray-700">Require MFA at login</label>
+                                </div>
+                                <div id="userCreateMessage" class="hidden text-sm font-medium"></div>
+                                <div class="flex justify-end">
+                                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Create User</button>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="flex-1 lg:max-w-xl">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-3">Existing Users</h3>
+                            <div class="border border-gray-200 rounded-lg overflow-hidden">
+                                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Username</th>
+                                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Name</th>
+                                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Role</th>
+                                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">MFA</th>
+                                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Assets</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="userTableBody" class="divide-y divide-gray-200">
+                                        <!-- Populated by JavaScript -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p id="userTableEmpty" class="hidden text-sm text-gray-500 mt-2">No users found.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Critical Alerts Section (Admin & IT Staff) -->
+            <section id="criticalAlertsSection" class="mb-6 sm:mb-8 hidden">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Critical Alerts</h2>
+                <div id="criticalAlertsContent" class="space-y-4">
+                    <p class="text-sm text-gray-500">No active alerts.</p>
+                </div>
+            </section>
+
+            <!-- Asset Logs Section (Admin Only) -->
+            <section id="assetLogsSection" class="mb-6 sm:mb-8 hidden">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Asset Logs</h2>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Timestamp</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Asset ID</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Assigned User</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assetLogsTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+                <p id="assetLogsEmptyState" class="hidden text-sm text-gray-500 mt-2">No asset activity recorded yet.</p>
+            </section>
+
+            <!-- Audit Log Section (ITM-SR-004) - Admin/IT Staff Only -->
+            <section id="auditLog" class="mb-6 sm:mb-8">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Audit Log</h2>
+                <div class="bg-white rounded-lg shadow-md overflow-hidden table-container">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Timestamp</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">User Role</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+                                <th class="px-3 sm:px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditLogTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Populated by JavaScript -->
+                        </tbody>
+                    </table>
+                    <div class="flex items-center justify-between p-3 border-t border-gray-200">
+                        <button id="auditPrevBtn" class="px-3 py-1 bg-gray-200 text-gray-700 rounded disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm">Previous</button>
+                        <span id="auditPageInfo" class="text-xs sm:text-sm text-gray-500">Page 1</span>
+                        <button id="auditNextBtn" class="px-3 py-1 bg-gray-200 text-gray-700 rounded disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm">Next</button>
+                </div>
+                </div>
+                <p id="auditLogEmptyState" class="hidden text-sm text-gray-500 mt-2">No audit entries yet.</p>
+            </section>
+        </div>
+    </div>
+
+    <!-- User Assets Modal -->
+    <div id="userAssetsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-start justify-between mb-4">
+                <div>
+                    <h3 class="text-xl font-semibold text-gray-800">Employee Assets</h3>
+                    <p id="userAssetsSubtitle" class="text-sm text-gray-500"></p>
+                </div>
+                <button id="closeUserAssetsModal" class="text-gray-500 hover:text-gray-700 text-xl">&times;</button>
+            </div>
+            <div id="userAssetsContent">
+                <p class="text-sm text-gray-500">Loading assets...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reports Modal -->
+    <div id="reportsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-start justify-between mb-4">
+                <div>
+                    <h3 class="text-2xl font-semibold text-gray-800">Operational Reports</h3>
+                    <p id="reportGeneratedAt" class="text-sm text-gray-500"></p>
+                </div>
+                <button id="closeReportsModal" class="text-gray-500 hover:text-gray-700 text-xl">&times;</button>
+            </div>
+            <div id="reportsContent" class="space-y-6">
+                <p class="text-sm text-gray-500">Preparing report...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hardware Record Modal -->
+    <div id="hardwareModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-semibold mb-4" id="hardwareModalTitle">Add Hardware Record</h3>
+            <form id="hardwareForm">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Device ID</label>
+                    <input type="text" id="hardwareDeviceId" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">CPU Load (%)</label>
+                    <input type="number" id="hardwareCpuLoad" min="0" max="100" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Memory Utilization (%)</label>
+                    <input type="number" id="hardwareMemoryUtil" min="0" max="100" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="hardwareOverheating" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                    <label for="hardwareOverheating" class="ml-2 text-sm text-gray-700">Device is overheating</label>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Last Check (optional)</label>
+                    <input type="datetime-local" id="hardwareLastCheck" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancelHardwareBtn" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 text-sm">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Network Record Modal -->
+    <div id="networkModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-semibold mb-4" id="networkModalTitle">Add Network Record</h3>
+            <form id="networkForm">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Device ID</label>
+                    <input type="text" id="networkDeviceId" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Bandwidth (MB)</label>
+                    <input type="number" id="networkBandwidth" min="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="networkDowntime" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                    <label for="networkDowntime" class="ml-2 text-sm text-gray-700">Device is in downtime</label>
+                </div>
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="networkAbnormalTraffic" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                    <label for="networkAbnormalTraffic" class="ml-2 text-sm text-gray-700">Abnormal traffic detected</label>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancelNetworkBtn" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 text-sm">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Asset Modal -->
+    <div id="assetModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-semibold mb-4" id="assetModalTitle">Add Asset</h3>
+            <form id="assetForm">
+                <input type="hidden" id="assetAction" value="create">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Asset ID</label>
+                    <input type="text" id="assetId" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Asset Type</label>
+                    <input type="text" id="assetType" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Assigned User</label>
+                    <input type="text" id="assignedUser" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Purchase Date</label>
+                    <input type="date" id="purchaseDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Warranty Expiry Date</label>
+                    <input type="date" id="warrantyExpiryDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                    <select id="assetDepartment" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                        <option value="IT">IT</option>
+                        <option value="Engineering">Engineering</option>
+                        <option value="Sales">Sales</option>
+                        <option value="Marketing">Marketing</option>
+                        <option value="HR">HR</option>
+                        <option value="Finance">Finance</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                    <select id="assetStatus" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                        <option value="Active">Active</option>
+                        <option value="Maintenance">Maintenance</option>
+                        <option value="Retired">Retired</option>
+                    </select>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancelAssetBtn" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 text-sm">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- License Modal -->
+    <div id="licenseModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-semibold mb-4" id="licenseModalTitle">Add License</h3>
+            <form id="licenseForm">
+                <input type="hidden" id="licenseAction" value="create">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">License ID</label>
+                    <input type="text" id="licenseId" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Software Name</label>
+                    <input type="text" id="softwareName" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">License Key</label>
+                    <input type="text" id="licenseKey" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Total Seats</label>
+                    <input type="number" id="totalSeats" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Used Seats</label>
+                    <input type="number" id="usedSeats" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Expiry Date</label>
+                    <input type="date" id="expiryDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Compliance Status</label>
+                    <select id="complianceStatus" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" required>
+                        <option value="Compliant">Compliant</option>
+                        <option value="Unauthorized">Unauthorized</option>
+                    </select>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" id="cancelLicenseBtn" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 text-sm">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- QR Code Modal (ITM-F-001) -->
+    <div id="qrModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-md">
+            <h3 class="text-xl font-semibold mb-4">QR Code for Asset</h3>
+            <div id="qrCodeContainer" class="mb-4">
+                <div class="qr-code-placeholder">
+                    <div class="text-center text-gray-500">
+                        <div class="text-4xl mb-2">📱</div>
+                        <div class="text-sm">QR Code</div>
+                    </div>
+                </div>
+            </div>
+            <div class="mb-4">
+                <p class="text-sm text-gray-700 mb-2"><strong>Asset ID:</strong> <span id="qrAssetId"></span></p>
+                <p class="text-sm text-gray-700 mb-2"><strong>Asset Type:</strong> <span id="qrAssetType"></span></p>
+                <p class="text-sm text-gray-600 italic" id="qrMessage"></p>
+            </div>
+            <button id="closeQrModal" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Close</button>
+        </div>
+    </div>
+
+    <!-- Backup Verification Modal (ITM-F-041) -->
+    <div id="backupVerifyModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-semibold mb-4">Backup Verification Results</h3>
+            <div id="backupVerifyContent" class="space-y-4">
+                <!-- Populated by JavaScript -->
+            </div>
+            <div class="mt-6">
+                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                    <p class="text-sm text-yellow-800 font-semibold">⚠️ Action Required</p>
+                    <p class="text-sm text-yellow-700 mt-2">Please review the failed backup jobs and take appropriate action to resolve the issues.</p>
+                </div>
+            </div>
+            <button id="closeBackupVerifyModal" class="mt-4 w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">Close</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        let currentRole = null;
+        let currentUserName = null;
+        let auditLogs = [];
+        let auditLogPage = 0;
+        const AUDIT_LOG_PAGE_SIZE = 10;
+        let employeeAssets = [];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuthStatus();
+            setupEventListeners();
+        });
+
+        // Authentication
+        async function checkAuthStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/auth/status`);
+                const data = await response.json();
+                if (data.authenticated) {
+                    currentRole = data.role;
+                    currentUserName = data.user;
+                    showMainApp();
+                } else {
+                    showLoginPage();
+                }
+            } catch (error) {
+                showLoginPage();
+            }
+        }
+
+        async function login(username, password, mfaCode) {
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password, mfaCode })
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentRole = data.role;
+                    currentUserName = data.name;
+                    showMainApp();
+                } else {
+                    // Show MFA section if required
+                    if (data.requiresMFA) {
+                        document.getElementById('mfaSection').classList.remove('hidden');
+                    }
+                    document.getElementById('loginError').textContent = data.message || 'Login failed';
+                    document.getElementById('loginError').classList.remove('hidden');
+                }
+            } catch (error) {
+                document.getElementById('loginError').textContent = 'Connection error. Please check if server is running.';
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        }
+
+        async function logout() {
+            try {
+                await fetch(`${API_BASE}/auth/logout`, { method: 'POST' });
+                showLoginPage();
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        function showLoginPage() {
+            document.getElementById('loginPage').classList.remove('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+        }
+
+        function showMainApp() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('userName').textContent = currentUserName || currentRole;
+            updateUIForRole();
+            loadAllData();
+        }
+
+        function updateUIForRole() {
+            const canCRUD = currentRole === 'Admin' || currentRole === 'IT Staff';
+            document.getElementById('addAssetBtn').style.display = canCRUD ? 'block' : 'none';
+            document.getElementById('addLicenseBtn').style.display = canCRUD ? 'block' : 'none';
+            const roleLower = (currentRole || '').toLowerCase();
+            const isEmployee = roleLower === 'employee';
+
+            const sectionsToToggle = ['dashboard', 'licenses', 'hardware', 'network', 'backup'];
+            sectionsToToggle.forEach((sectionId) => {
+                const section = document.getElementById(sectionId);
+                if (!section) return;
+                if (isEmployee) {
+                    section.classList.add('hidden');
+                } else {
+                    section.classList.remove('hidden');
+                }
+            });
+
+            const criticalAlertsSection = document.getElementById('criticalAlertsSection');
+            if (criticalAlertsSection) {
+                if (isEmployee) {
+                    criticalAlertsSection.classList.add('hidden');
+                } else {
+                    criticalAlertsSection.classList.remove('hidden');
+                }
+            }
+
+            const alertBanner = document.getElementById('alertBanner');
+            if (alertBanner && isEmployee) {
+                alertBanner.classList.add('hidden');
+            }
+
+            const assetSectionTitle = document.querySelector('#assets h2');
+            if (assetSectionTitle) {
+                assetSectionTitle.textContent = isEmployee ? 'My Assets' : 'Asset Management';
+            }
+
+            const assetActionsHeader = document.getElementById('assetActionsHeader');
+            if (assetActionsHeader) {
+                if (isEmployee) {
+                    assetActionsHeader.classList.add('hidden');
+                } else {
+                    assetActionsHeader.classList.remove('hidden');
+                }
+            }
+
+            const employeeCsvBtn = document.getElementById('downloadEmployeeAssetsBtn');
+            if (employeeCsvBtn) {
+                if (isEmployee) {
+                    employeeCsvBtn.classList.remove('hidden');
+                    employeeCsvBtn.disabled = false;
+                } else {
+                    employeeCsvBtn.classList.add('hidden');
+                    employeeCsvBtn.disabled = true;
+                }
+            }
+
+            const employeeAlertsSection = document.getElementById('employeeAlertsSection');
+            const employeeAlertsContent = document.getElementById('employeeAlertsContent');
+            if (employeeAlertsSection) {
+                if (isEmployee) {
+                    employeeAlertsSection.classList.remove('hidden');
+                } else {
+                    employeeAlertsSection.classList.add('hidden');
+                    if (employeeAlertsContent) {
+                        employeeAlertsContent.innerHTML = '<p>No upcoming warranty expirations.</p>';
+                    }
+                }
+            }
+
+            const employeeComplaintSection = document.getElementById('employeeComplaintSection');
+            const complaintMessage = document.getElementById('employeeComplaintMessage');
+            if (employeeComplaintSection) {
+                if (isEmployee) {
+                    employeeComplaintSection.classList.remove('hidden');
+                    populateComplaintAssetOptions();
+                    if (complaintMessage) {
+                        complaintMessage.classList.add('hidden');
+                        complaintMessage.textContent = '';
+                        complaintMessage.classList.remove('text-green-600', 'text-red-600');
+                    }
+                } else {
+                    employeeComplaintSection.classList.add('hidden');
+                }
+            }
+
+            const complaintsSection = document.getElementById('complaintsSection');
+            const complaintsTableBody = document.getElementById('complaintsTableBody');
+            const complaintsEmpty = document.getElementById('complaintsEmptyState');
+            if (complaintsSection) {
+                if (roleLower === 'it staff') {
+                    complaintsSection.classList.remove('hidden');
+                    loadComplaints();
+                } else {
+                    complaintsSection.classList.add('hidden');
+                    if (complaintsTableBody) complaintsTableBody.innerHTML = '';
+                    if (complaintsEmpty) complaintsEmpty.classList.add('hidden');
+                }
+            }
+
+            const auditSection = document.getElementById('auditLog');
+            if (auditSection) {
+                if (roleLower === 'admin') {
+                    auditSection.style.display = 'block';
+                    loadAuditLog();
+                } else {
+                    auditSection.style.display = 'none';
+                    auditLogs = [];
+                    auditLogPage = 0;
+                    renderAuditLog();
+                }
+            }
+            const assetFilters = document.getElementById('assetFilters');
+            const filterType = document.getElementById('assetFilterType');
+            const filterUser = document.getElementById('assetFilterUser');
+            if (assetFilters) {
+                if (roleLower === 'it staff') {
+                    assetFilters.classList.remove('hidden');
+                } else {
+                    assetFilters.classList.add('hidden');
+                    if (filterType) filterType.value = '';
+                    if (filterUser) filterUser.value = '';
+                }
+            }
+
+            const userSection = document.getElementById('userManagement');
+            if (userSection) {
+                if (roleLower === 'admin') {
+                    userSection.classList.remove('hidden');
+                    loadUsers();
+                } else {
+                    userSection.classList.add('hidden');
+                    resetUserManagementUI();
+                }
+            }
+            const reportBtn = document.getElementById('generateReportBtn');
+            if (reportBtn) {
+                if (roleLower === 'admin') {
+                    reportBtn.classList.remove('hidden');
+                    reportBtn.disabled = false;
+                } else {
+                    reportBtn.classList.add('hidden');
+                    reportBtn.disabled = true;
+                }
+            }
+            const reportCsvBtn = document.getElementById('downloadReportCsvBtn');
+            if (reportCsvBtn) {
+                if (roleLower === 'admin') {
+                    reportCsvBtn.classList.remove('hidden');
+                    reportCsvBtn.disabled = false;
+                } else {
+                    reportCsvBtn.classList.add('hidden');
+                    reportCsvBtn.disabled = true;
+                }
+            }
+            const hardwareBtn = document.getElementById('addHardwareBtn');
+            if (hardwareBtn) {
+                if (roleLower === 'admin') {
+                    hardwareBtn.classList.remove('hidden');
+                } else {
+                    hardwareBtn.classList.add('hidden');
+                }
+            }
+            const networkBtn = document.getElementById('addNetworkBtn');
+            if (networkBtn) {
+                if (roleLower === 'admin') {
+                    networkBtn.classList.remove('hidden');
+                } else {
+                    networkBtn.classList.add('hidden');
+                }
+            }
+            const assetLogsSection = document.getElementById('assetLogsSection');
+            if (assetLogsSection) {
+                if (roleLower === 'admin') {
+                    assetLogsSection.classList.remove('hidden');
+                    loadAssetLogs();
+                } else {
+                    assetLogsSection.classList.add('hidden');
+                    const tbody = document.getElementById('assetLogsTableBody');
+                    if (tbody) tbody.innerHTML = '';
+                    const emptyState = document.getElementById('assetLogsEmptyState');
+                    if (emptyState) emptyState.classList.add('hidden');
+                }
+            }
+        }
+
+        // Dashboard
+        async function loadDashboard() {
+            try {
+                const response = await fetch(`${API_BASE}/dashboard/metrics`);
+                const metrics = await response.json();
+                
+                document.getElementById('metricTotalAssets').textContent = metrics.totalAssets;
+                document.getElementById('metricLicensesExpiring').textContent = metrics.licensesExpiringSoon;
+                document.getElementById('metricHardwareAlerts').textContent = metrics.hardwareHealthAlerts;
+                document.getElementById('metricBackupFailures').textContent = metrics.backupFailures;
+                document.getElementById('metricNetworkEvents').textContent = metrics.networkEvents;
+
+                const alertBanner = document.getElementById('alertBanner');
+                if (metrics.hardwareHealthAlerts > 0 || metrics.backupFailures > 0) {
+                    alertBanner.classList.remove('hidden');
+                } else {
+                    alertBanner.classList.add('hidden');
+                }
+
+                renderCriticalAlerts(
+                    metrics.hardwareAlertDetails || [],
+                    metrics.networkAlertDetails || [],
+                    metrics.licenseAlertDetails || []
+                );
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        async function loadAnalytics() {
+            try {
+                const response = await fetch(`${API_BASE}/analytics/assets-by-department`);
+                const deptData = await response.json();
+                const container = document.getElementById('analyticsChart');
+                container.innerHTML = '';
+                
+                const maxCount = Math.max(...Object.values(deptData));
+                
+                Object.entries(deptData).forEach(([dept, count]) => {
+                    const percentage = (count / maxCount) * 100;
+                    const bar = document.createElement('div');
+                    bar.className = 'flex items-center space-x-3';
+                    bar.innerHTML = `
+                        <div class="w-24 text-sm font-medium text-gray-700">${dept}</div>
+                        <div class="flex-1 bg-gray-200 rounded-full h-6 overflow-hidden">
+                            <div class="bg-blue-600 h-full rounded-full flex items-center justify-end pr-2" style="width: ${percentage}%">
+                                <span class="text-xs text-white font-semibold">${count}</span>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(bar);
+                });
+            } catch (error) {
+                console.error('Error loading analytics:', error);
+            }
+        }
+
+        // Assets
+        async function loadAssets() {
+            try {
+                const params = new URLSearchParams();
+                const roleLower = (currentRole || '').toLowerCase();
+                if (roleLower === 'it staff') {
+                    const filterType = document.getElementById('assetFilterType');
+                    if (filterType && filterType.value) {
+                        params.append('assetType', filterType.value);
+                    }
+                    const filterUser = document.getElementById('assetFilterUser');
+                    if (filterUser && filterUser.value) {
+                        params.append('assignedUser', filterUser.value);
+                    }
+                }
+                const queryString = params.toString();
+                const response = await fetch(`${API_BASE}/assets${queryString ? `?${queryString}` : ''}`);
+                const assets = await response.json();
+                const tbody = document.getElementById('assetsTableBody');
+                tbody.innerHTML = '';
+                if (roleLower === 'it staff') {
+                    updateAssetFilterOptions(assets);
+                }
+                if (roleLower === 'employee') {
+                    employeeAssets = Array.isArray(assets) ? [...assets] : [];
+                    populateComplaintAssetOptions();
+                    renderEmployeeAssetAlerts(assets);
+                } else {
+                    employeeAssets = [];
+                    populateComplaintAssetOptions();
+                    renderEmployeeAssetAlerts([]);
+                }
+                
+                assets.forEach(asset => {
+                    const row = document.createElement('tr');
+                    const canCRUD = currentRole === 'Admin' || currentRole === 'IT Staff';
+                    const actionsCellHtml = canCRUD
+                        ? `
+                            <td class="asset-actions-cell px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">
+                                <button class="edit-asset-btn px-2 py-1 bg-yellow-500 text-white rounded hover:bg-yellow-600 text-xs" onclick="editAsset('${asset.assetId}')">Edit</button>
+                                <button class="delete-asset-btn px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600 ml-1 text-xs" onclick="deleteAsset('${asset.assetId}')">Del</button>
+                            </td>
+                        `
+                        : '<td class="asset-actions-cell hidden"></td>';
+
+                    row.innerHTML = `
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm font-medium text-gray-900">${asset.assetId}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${asset.assetType}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${asset.assignedUser}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${asset.purchaseDate}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${asset.warrantyExpiryDate}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${asset.department || 'N/A'}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${asset.status}</td>
+                        ${actionsCellHtml}
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading assets:', error);
+            }
+        }
+
+        function renderEmployeeAssetAlerts(assets) {
+            const roleLower = (currentRole || '').toLowerCase();
+            const section = document.getElementById('employeeAlertsSection');
+            const content = document.getElementById('employeeAlertsContent');
+            if (!section || !content) return;
+
+            if (roleLower !== 'employee') {
+                section.classList.add('hidden');
+                content.innerHTML = '<p>No upcoming warranty expirations.</p>';
+                return;
+            }
+
+            section.classList.remove('hidden');
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const alerts = (assets || [])
+                .map(asset => {
+                    if (!asset || !asset.warrantyExpiryDate) return null;
+                    const expiry = new Date(asset.warrantyExpiryDate);
+                    if (Number.isNaN(expiry.getTime())) return null;
+                    expiry.setHours(0, 0, 0, 0);
+                    const diffMs = expiry.getTime() - today.getTime();
+                    const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+                    if (daysRemaining < 0 || daysRemaining > 7) return null;
+                    return {
+                        assetId: asset.assetId,
+                        assetType: asset.assetType,
+                        warrantyExpiryDate: asset.warrantyExpiryDate,
+                        daysRemaining,
+                    };
+                })
+                .filter(Boolean)
+                .sort((a, b) => a.daysRemaining - b.daysRemaining);
+
+            if (alerts.length === 0) {
+                content.innerHTML = '<p>No upcoming warranty expirations.</p>';
+                return;
+            }
+
+            const alertItems = alerts.map(alert => {
+                let message;
+                if (alert.daysRemaining === 0) {
+                    message = 'Expires today';
+                } else if (alert.daysRemaining === 1) {
+                    message = '1 day remaining';
+                } else {
+                    message = `${alert.daysRemaining} days remaining`;
+                }
+                return `
+                    <div class="border border-amber-200 bg-amber-50 rounded-lg p-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div>
+                                <p class="text-sm font-semibold text-amber-800">${alert.assetId} • ${alert.assetType || 'Unknown Type'}</p>
+                                <p class="text-xs text-amber-700">Warranty expires on ${alert.warrantyExpiryDate}</p>
+                            </div>
+                            <span class="inline-flex items-center px-3 py-1 bg-amber-200 text-amber-900 text-xs font-semibold rounded-full">${message}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            content.innerHTML = `
+                <div class="space-y-3">
+                    ${alertItems}
+                </div>
+            `;
+        }
+
+        function populateComplaintAssetOptions() {
+            const select = document.getElementById('complaintAssetSelect');
+            if (!select) return;
+
+            const roleLower = (currentRole || '').toLowerCase();
+            if (roleLower !== 'employee') {
+                select.innerHTML = '<option value="">No assets available</option>';
+                select.disabled = true;
+                return;
+            }
+
+            select.disabled = false;
+            const fragment = document.createDocumentFragment();
+            if (!employeeAssets || employeeAssets.length === 0) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = 'No assets available';
+                fragment.appendChild(option);
+                select.innerHTML = '';
+                select.appendChild(fragment);
+                select.disabled = true;
+                return;
+            }
+
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'Select an asset';
+            fragment.appendChild(placeholder);
+
+            employeeAssets.forEach(asset => {
+                const option = document.createElement('option');
+                option.value = asset.assetId;
+                option.textContent = `${asset.assetId} • ${asset.assetType || 'Unknown Type'}`;
+                fragment.appendChild(option);
+            });
+
+            const previousValue = select.value;
+            select.innerHTML = '';
+            select.appendChild(fragment);
+            if (employeeAssets.some(asset => asset.assetId === previousValue)) {
+                select.value = previousValue;
+            } else {
+                select.value = '';
+            }
+        }
+
+        async function submitEmployeeComplaint(event) {
+            event.preventDefault();
+            const roleLower = (currentRole || '').toLowerCase();
+            if (roleLower !== 'employee') return;
+
+            const select = document.getElementById('complaintAssetSelect');
+            const issueInput = document.getElementById('complaintIssue');
+            const messageEl = document.getElementById('employeeComplaintMessage');
+            if (!select || !issueInput || !messageEl) return;
+
+            const assetId = select.value;
+            const issue = issueInput.value.trim();
+
+            const showMessage = (text, type = 'error') => {
+                messageEl.textContent = text;
+                messageEl.classList.remove('hidden', 'text-red-600', 'text-green-600');
+                messageEl.classList.add(type === 'success' ? 'text-green-600' : 'text-red-600');
+            };
+
+            if (!assetId) {
+                showMessage('Please select an asset to report.', 'error');
+                return;
+            }
+            if (!issue) {
+                showMessage('Please describe the issue you are facing.', 'error');
+                return;
+            }
+
+            const submitBtn = event.target.querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/complaints`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ assetId, issue }),
+                });
+
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    throw new Error(data.error || 'Unable to submit complaint.');
+                }
+
+                showMessage('Complaint submitted successfully. Our IT team will review it shortly.', 'success');
+                issueInput.value = '';
+                select.value = '';
+            } catch (error) {
+                console.error('Error submitting complaint:', error);
+                showMessage(error.message || 'Unable to submit complaint right now.', 'error');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        }
+
+        async function loadComplaints() {
+            try {
+                const response = await fetch(`${API_BASE}/complaints`);
+                if (!response.ok) {
+                    if (response.status === 403) {
+                        renderComplaints([]);
+                        return;
+                    }
+                    throw new Error(`Request failed with status ${response.status}`);
+                }
+                const complaints = await response.json();
+                renderComplaints(Array.isArray(complaints) ? complaints : []);
+            } catch (error) {
+                console.error('Error loading complaints:', error);
+            }
+        }
+
+        function renderComplaints(complaints) {
+            const tbody = document.getElementById('complaintsTableBody');
+            const emptyState = document.getElementById('complaintsEmptyState');
+            if (!tbody) return;
+
+            tbody.innerHTML = '';
+            if (!Array.isArray(complaints) || complaints.length === 0) {
+                if (emptyState) emptyState.classList.remove('hidden');
+                return;
+            }
+
+            if (emptyState) emptyState.classList.add('hidden');
+
+            complaints.forEach(complaint => {
+                const row = document.createElement('tr');
+                const statusOptions = ['Open', 'In Progress', 'Closed'];
+                const statusSelectHtml = statusOptions.map(option => `
+                    <option value="${option}" ${option === complaint.status ? 'selected' : ''}>${option}</option>
+                `).join('');
+
+                row.innerHTML = `
+                    <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${complaint.createdAt}</td>
+                    <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-900 font-medium">${complaint.assetId}</td>
+                    <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${complaint.employeeName || '-'}</td>
+                    <td class="px-3 sm:px-6 py-4 text-xs sm:text-sm text-gray-600">${complaint.issue}</td>
+                    <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">
+                        <div class="flex items-center space-x-2">
+                            <select class="complaint-status-select px-2 py-1 border border-gray-300 rounded text-xs">
+                                ${statusSelectHtml}
+                            </select>
+                            <button class="px-2 py-1 bg-blue-600 text-white rounded text-xs hover:bg-blue-700 complaint-status-btn">
+                                Update
+                            </button>
+                        </div>
+                    </td>
+                `;
+
+                const select = row.querySelector('.complaint-status-select');
+                const button = row.querySelector('.complaint-status-btn');
+                if (select && button) {
+                    button.addEventListener('click', () => updateComplaintStatus(complaint.id, select.value, button, select));
+                }
+
+                tbody.appendChild(row);
+            });
+        }
+
+        async function updateComplaintStatus(complaintId, status, buttonEl, selectEl) {
+            const roleLower = (currentRole || '').toLowerCase();
+            if (roleLower !== 'it staff' && roleLower !== 'admin') return;
+
+            if (buttonEl) {
+                buttonEl.disabled = true;
+                buttonEl.textContent = 'Updating...';
+            }
+            if (selectEl) selectEl.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/complaints`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ complaintId, status }),
+                });
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Unable to update complaint status.');
+                    return;
+                }
+                loadComplaints();
+            } catch (error) {
+                console.error('Error updating complaint:', error);
+                alert('Failed to update complaint status.');
+            } finally {
+                if (buttonEl) {
+                    buttonEl.disabled = false;
+                    buttonEl.textContent = 'Update';
+                }
+                if (selectEl) selectEl.disabled = false;
+            }
+        }
+
+        async function downloadEmployeeAssetsCsv() {
+            try {
+                const response = await fetch(`${API_BASE}/assets/export`);
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Unable to download assets report.');
+                    return;
+                }
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                const disposition = response.headers.get('Content-Disposition') || '';
+                const match = disposition.match(/filename="?([^"]+)"?/i);
+                const filename = match ? match[1] : 'my-assets.csv';
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(url);
+            } catch (error) {
+                console.error('Error downloading employee assets CSV:', error);
+                alert('Unable to download assets report at this time.');
+            }
+        }
+
+        function updateAssetFilterOptions(assets) {
+            const typeSelect = document.getElementById('assetFilterType');
+            const userSelect = document.getElementById('assetFilterUser');
+            if (!typeSelect || !userSelect) return;
+
+            const currentType = typeSelect.value;
+            const currentUser = userSelect.value;
+
+            const typeValues = Array.from(new Set((assets || []).map(asset => asset.assetType).filter(Boolean))).sort();
+            const userValues = Array.from(new Set((assets || []).map(asset => asset.assignedUser).filter(Boolean))).sort();
+
+            setSelectOptions(typeSelect, typeValues, currentType);
+            setSelectOptions(userSelect, userValues, currentUser);
+        }
+
+        function setSelectOptions(select, values, currentValue) {
+            const fragment = document.createDocumentFragment();
+            const defaultOption = document.createElement('option');
+            defaultOption.value = '';
+            defaultOption.textContent = 'All';
+            fragment.appendChild(defaultOption);
+
+            values.forEach(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = value;
+                fragment.appendChild(option);
+            });
+
+            const shouldPreserve = currentValue && values.includes(currentValue);
+            select.innerHTML = '';
+            select.appendChild(fragment);
+            select.value = shouldPreserve ? currentValue : '';
+        }
+
+        async function generateQR(assetId) {
+            try {
+                const response = await fetch(`${API_BASE}/assets/${assetId}/qr`);
+                const qrData = await response.json();
+                
+                document.getElementById('qrAssetId').textContent = qrData.assetId;
+                document.getElementById('qrAssetType').textContent = qrData.assetType;
+                document.getElementById('qrMessage').textContent = qrData.message;
+                
+                // Generate QR code using QRCode.js
+                const qrContainer = document.getElementById('qrCodeContainer');
+                qrContainer.innerHTML = '<canvas id="qrCanvas"></canvas>';
+                QRCode.toCanvas(document.getElementById('qrCanvas'), qrData.url, {
+                    width: 200,
+                    margin: 2
+                }, (error) => {
+                    if (error) {
+                        qrContainer.innerHTML = '<div class="qr-code-placeholder"><div class="text-center text-gray-500"><div class="text-4xl mb-2">📱</div><div class="text-sm">QR Code</div></div></div>';
+                    }
+                });
+                
+                document.getElementById('qrModal').classList.remove('hidden');
+            } catch (error) {
+                console.error('Error generating QR:', error);
+                alert('Error generating QR code');
+            }
+        }
+
+        function openAssetModal(action = 'create', asset = null) {
+            const modal = document.getElementById('assetModal');
+            const form = document.getElementById('assetForm');
+            document.getElementById('assetAction').value = action;
+            document.getElementById('assetModalTitle').textContent = action === 'create' ? 'Add Asset' : 'Edit Asset';
+            
+            if (asset) {
+                document.getElementById('assetId').value = asset.assetId;
+                document.getElementById('assetId').disabled = true;
+                document.getElementById('assetType').value = asset.assetType;
+                document.getElementById('assignedUser').value = asset.assignedUser;
+                document.getElementById('purchaseDate').value = asset.purchaseDate;
+                document.getElementById('warrantyExpiryDate').value = asset.warrantyExpiryDate;
+                document.getElementById('assetDepartment').value = asset.department || 'IT';
+                document.getElementById('assetStatus').value = asset.status;
+            } else {
+                form.reset();
+                document.getElementById('assetId').disabled = false;
+            }
+            
+            modal.classList.remove('hidden');
+        }
+
+        function editAsset(assetId) {
+            fetch(`${API_BASE}/assets`)
+                .then(res => res.json())
+                .then(assets => {
+                    const asset = assets.find(a => a.assetId === assetId);
+                    if (asset) openAssetModal('update', asset);
+                });
+        }
+
+        function openHardwareModal() {
+            const modal = document.getElementById('hardwareModal');
+            const form = document.getElementById('hardwareForm');
+            form.reset();
+            modal.classList.remove('hidden');
+        }
+
+        function openNetworkModal() {
+            const modal = document.getElementById('networkModal');
+            const form = document.getElementById('networkForm');
+            form.reset();
+            document.getElementById('networkDowntime').checked = false;
+            document.getElementById('networkAbnormalTraffic').checked = false;
+            modal.classList.remove('hidden');
+        }
+
+        async function deleteAsset(assetId) {
+            if (!confirm('Are you sure you want to delete this asset?')) return;
+            
+            try {
+                await fetch(`${API_BASE}/assets`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'delete', assetId })
+                });
+                loadAssets();
+                loadDashboard();
+                loadAuditLog();
+            } catch (error) {
+                console.error('Error deleting asset:', error);
+                alert('Error deleting asset');
+            }
+        }
+
+        // Licenses
+        async function loadLicenses() {
+            try {
+                const response = await fetch(`${API_BASE}/licenses`);
+                const licenses = await response.json();
+                const tbody = document.getElementById('licensesTableBody');
+                tbody.innerHTML = '';
+                
+                licenses.forEach(license => {
+                    const row = document.createElement('tr');
+                    const canCRUD = currentRole === 'Admin' || currentRole === 'IT Staff';
+                    const isExpiringSoon = new Date(license.expiryDate) <= new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
+                    const complianceStatus = license.complianceStatus || 'Compliant';
+                    const complianceColor = complianceStatus === 'Unauthorized' ? 'text-red-600 font-semibold' : 'text-green-600';
+                    row.innerHTML = `
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm font-medium text-gray-900">${license.licenseId}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${license.softwareName}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${license.licenseKey}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${license.usedSeats}/${license.totalSeats}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm ${isExpiringSoon ? 'text-orange-600 font-semibold' : 'text-gray-500'}">${license.expiryDate}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm ${complianceColor}">${complianceStatus}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">
+                            <button class="edit-license-btn px-2 py-1 bg-yellow-500 text-white rounded hover:bg-yellow-600 text-xs" onclick="editLicense('${license.licenseId}')" style="display: ${canCRUD ? 'inline-block' : 'none'}">Edit</button>
+                            <button class="delete-license-btn px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600 ml-1 text-xs" onclick="deleteLicense('${license.licenseId}')" style="display: ${canCRUD ? 'inline-block' : 'none'}">Del</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading licenses:', error);
+            }
+        }
+
+        function openLicenseModal(action = 'create', license = null) {
+            const modal = document.getElementById('licenseModal');
+            const form = document.getElementById('licenseForm');
+            document.getElementById('licenseAction').value = action;
+            document.getElementById('licenseModalTitle').textContent = action === 'create' ? 'Add License' : 'Edit License';
+            
+            if (license) {
+                document.getElementById('licenseId').value = license.licenseId;
+                document.getElementById('licenseId').disabled = true;
+                document.getElementById('softwareName').value = license.softwareName;
+                document.getElementById('licenseKey').value = license.licenseKey;
+                document.getElementById('totalSeats').value = license.totalSeats;
+                document.getElementById('usedSeats').value = license.usedSeats;
+                document.getElementById('expiryDate').value = license.expiryDate;
+                document.getElementById('complianceStatus').value = license.complianceStatus || 'Compliant';
+            } else {
+                form.reset();
+                document.getElementById('licenseId').disabled = false;
+            }
+            
+            modal.classList.remove('hidden');
+        }
+
+        function editLicense(licenseId) {
+            fetch(`${API_BASE}/licenses`)
+                .then(res => res.json())
+                .then(licenses => {
+                    const license = licenses.find(l => l.licenseId === licenseId);
+                    if (license) openLicenseModal('update', license);
+                });
+        }
+
+        async function deleteLicense(licenseId) {
+            if (!confirm('Are you sure you want to delete this license?')) return;
+            
+            try {
+                await fetch(`${API_BASE}/licenses`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'delete', licenseId })
+                });
+                loadLicenses();
+                loadDashboard();
+                loadAuditLog();
+            } catch (error) {
+                console.error('Error deleting license:', error);
+                alert('Error deleting license');
+            }
+        }
+
+        // Hardware Health
+        async function loadHardware() {
+            try {
+                const response = await fetch(`${API_BASE}/monitoring/hardware`);
+                const hardware = await response.json();
+                const tbody = document.getElementById('hardwareTableBody');
+                tbody.innerHTML = '';
+                
+                hardware.forEach(device => {
+                    const row = document.createElement('tr');
+                    const hasAlert = device.cpuLoad > 85 || device.isOverheating;
+                    const statusBadge = hasAlert 
+                        ? '<span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs font-semibold">ALERT</span>'
+                        : '<span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">OK</span>';
+                    
+                    const canDelete = (currentRole || '').toLowerCase() === 'admin';
+                    row.innerHTML = `
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm font-medium text-gray-900">${device.deviceId}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm ${device.cpuLoad > 85 ? 'text-red-600 font-semibold' : 'text-gray-500'}">${device.cpuLoad}%</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${device.memoryUtil}%</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm ${device.isOverheating ? 'text-red-600 font-semibold' : 'text-gray-500'}">${device.isOverheating ? 'Yes' : 'No'}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${device.lastCheck}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">${statusBadge}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">
+                            ${canDelete ? `<button class="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-xs" onclick="deleteHardware('${device.deviceId}')">Delete</button>` : ''}
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading hardware:', error);
+            }
+        }
+
+        // Network Usage
+        async function loadNetwork() {
+            try {
+                const response = await fetch(`${API_BASE}/monitoring/network`);
+                const network = await response.json();
+                const tbody = document.getElementById('networkTableBody');
+                tbody.innerHTML = '';
+                
+                network.forEach(device => {
+                    const row = document.createElement('tr');
+                    const hasIssue = device.isDowntime || device.abnormalTraffic;
+                    const statusBadge = hasIssue
+                        ? '<span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs font-semibold">ISSUE</span>'
+                        : '<span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">NORMAL</span>';
+                    
+                    const canDelete = (currentRole || '').toLowerCase() === 'admin';
+                    row.innerHTML = `
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm font-medium text-gray-900">${device.deviceId}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${device.bandwidthMB} MB</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm ${device.isDowntime ? 'text-red-600 font-semibold' : 'text-gray-500'}">${device.isDowntime ? 'Yes' : 'No'}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm ${device.abnormalTraffic ? 'text-red-600 font-semibold' : 'text-gray-500'}">${device.abnormalTraffic ? 'Yes' : 'No'}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">${statusBadge}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">
+                            ${canDelete ? `<button class="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-xs" onclick="deleteNetwork('${device.deviceId}')">Delete</button>` : ''}
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading network:', error);
+            }
+        }
+
+        // Backup & Recovery
+        async function loadBackup() {
+            try {
+                const response = await fetch(`${API_BASE}/monitoring/backup`);
+                const backups = await response.json();
+                const tbody = document.getElementById('backupTableBody');
+                tbody.innerHTML = '';
+                const role = (currentRole || '').toLowerCase();
+                const canComment = role === 'it staff';
+                
+                backups.forEach(job => {
+                    const row = document.createElement('tr');
+                    let statusBadge;
+                    if (job.status === 'Success') {
+                        statusBadge = '<span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">Success</span>';
+                    } else if (job.status === 'Failure') {
+                        statusBadge = '<span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs font-semibold">Failure</span>';
+                    } else if (job.status === 'Under Investigation') {
+                        statusBadge = '<span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-semibold">Under Investigation</span>';
+                    } else {
+                        statusBadge = '<span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-semibold">Missed</span>';
+                    }
+                    
+                    const commentCell = canComment
+                        ? `
+                            <div class="space-y-2 max-w-[220px]">
+                                <textarea id="backup-comment-${job.jobId}" class="w-full min-h-[50px] px-2 py-1 border border-gray-300 rounded text-xs resize-y" placeholder="Add comment">${job.technicianComment ? job.technicianComment : ''}</textarea>
+                                <button class="w-full px-2 py-1 bg-blue-600 text-white rounded text-xs hover:bg-blue-700" onclick="saveBackupComment('${job.jobId}')">Save</button>
+                            </div>
+                          `
+                        : `<span class="text-xs text-gray-600 block max-w-[220px]">${job.technicianComment ? job.technicianComment : '-'}</span>`;
+
+                    row.innerHTML = `
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm font-medium text-gray-900">${job.jobId}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${job.assetId}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${job.lastRunDate}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">${statusBadge}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm ${job.alertReason ? 'text-red-600' : 'text-gray-500'}">${job.alertReason || '-'}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm">${commentCell}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading backup:', error);
+            }
+        }
+
+        // User Management (Admin)
+        function setUserMessage(message, type = 'success') {
+            const messageEl = document.getElementById('userCreateMessage');
+            if (!messageEl) return;
+            messageEl.classList.remove('text-red-600', 'text-green-600');
+            if (!message) {
+                messageEl.classList.add('hidden');
+                messageEl.textContent = '';
+                return;
+            }
+            messageEl.textContent = message;
+            messageEl.classList.remove('hidden');
+            messageEl.classList.add(type === 'error' ? 'text-red-600' : 'text-green-600');
+        }
+
+        function resetUserManagementUI() {
+            const tableBody = document.getElementById('userTableBody');
+            if (tableBody) tableBody.innerHTML = '';
+            const emptyMsg = document.getElementById('userTableEmpty');
+            if (emptyMsg) emptyMsg.classList.add('hidden');
+            const form = document.getElementById('userCreateForm');
+            if (form) form.reset();
+            setUserMessage(null);
+            const assetsContent = document.getElementById('userAssetsContent');
+            if (assetsContent) assetsContent.innerHTML = '<p class="text-sm text-gray-500">Loading assets...</p>';
+            const subtitle = document.getElementById('userAssetsSubtitle');
+            if (subtitle) subtitle.textContent = '';
+            const modal = document.getElementById('userAssetsModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function loadUsers() {
+            if (currentRole !== 'Admin') return;
+            try {
+                const response = await fetch(`${API_BASE}/users`);
+                if (!response.ok) {
+                    throw new Error(`Request failed with status ${response.status}`);
+                }
+                const users = await response.json();
+                const tableBody = document.getElementById('userTableBody');
+                const emptyMsg = document.getElementById('userTableEmpty');
+
+                if (!tableBody) return;
+
+                tableBody.innerHTML = '';
+                if (users.length === 0) {
+                    if (emptyMsg) emptyMsg.classList.remove('hidden');
+                    return;
+                }
+                if (emptyMsg) emptyMsg.classList.add('hidden');
+
+                users.forEach(user => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-700">${user.username}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-500">${user.name || '-'}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-500">${user.role}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-500">${user.requiresMFA ? 'Yes' : 'No'}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">
+                            <button class="view-assets-btn px-3 py-1 bg-indigo-600 text-white rounded-lg text-xs hover:bg-indigo-700">
+                                View Assets
+                            </button>
+                        </td>
+                    `;
+                    const displayName = user.name || user.username;
+                    const button = row.querySelector('.view-assets-btn');
+                    if (button) {
+                        button.addEventListener('click', () => viewUserAssets(user.username, displayName));
+                    }
+                    tableBody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading users:', error);
+                setUserMessage('Unable to load users. Please try again.', 'error');
+            }
+        }
+
+        async function viewUserAssets(username, displayName) {
+            if (currentRole !== 'Admin') return;
+            const modal = document.getElementById('userAssetsModal');
+            const content = document.getElementById('userAssetsContent');
+            const subtitle = document.getElementById('userAssetsSubtitle');
+
+            if (!modal) return;
+
+            if (subtitle) {
+                subtitle.textContent = `Assets assigned to ${displayName} (${username})`;
+            }
+            if (content) {
+                content.innerHTML = '<p class="text-sm text-gray-500">Loading assets...</p>';
+            }
+
+            modal.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE}/users/${encodeURIComponent(username)}/assets`);
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    if (content) {
+                        content.innerHTML = `<p class="text-sm text-red-600">${data.error || 'Unable to fetch assets.'}</p>`;
+                    }
+                    return;
+                }
+
+                if (!content) return;
+
+                if (!Array.isArray(data) || data.length === 0) {
+                    content.innerHTML = '<p class="text-sm text-gray-500">No assets assigned.</p>';
+                    return;
+                }
+
+                const table = document.createElement('table');
+                table.className = 'min-w-full divide-y divide-gray-200 text-sm';
+                table.innerHTML = `
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Asset ID</th>
+                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Type</th>
+                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Department</th>
+                            <th class="px-3 py-2 text-left font-medium text-gray-500 uppercase text-xs">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200"></tbody>
+                `;
+
+                const tbody = table.querySelector('tbody');
+                data.forEach(asset => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-700">${asset.assetId}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-500">${asset.assetType}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-500">${asset.department || 'N/A'}</td>
+                        <td class="px-3 py-2 whitespace-nowrap text-gray-500">${asset.status}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                content.innerHTML = '';
+                content.appendChild(table);
+            } catch (error) {
+                console.error('Error fetching user assets:', error);
+                if (content) {
+                    content.innerHTML = '<p class="text-sm text-red-600">Unexpected error fetching assets.</p>';
+                }
+            }
+        }
+
+        async function generateReports() {
+            if (currentRole !== 'Admin') return;
+            const modal = document.getElementById('reportsModal');
+            const content = document.getElementById('reportsContent');
+            const generatedAtEl = document.getElementById('reportGeneratedAt');
+
+            if (!modal || !content) return;
+
+            content.innerHTML = '<p class="text-sm text-gray-500">Compiling reports...</p>';
+            if (generatedAtEl) generatedAtEl.textContent = '';
+            modal.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`${API_BASE}/reports/overview`);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    content.innerHTML = `<p class="text-sm text-red-600">${data.error || 'Unable to generate reports.'}</p>`;
+                    return;
+                }
+
+                populateReportsModal(data);
+            } catch (error) {
+                console.error('Error generating reports:', error);
+                content.innerHTML = '<p class="text-sm text-red-600">Unexpected error generating reports.</p>';
+            }
+        }
+
+        async function downloadReportsCsv() {
+            if (currentRole !== 'Admin') return;
+            try {
+                const response = await fetch(`${API_BASE}/reports/overview?format=csv`);
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Unable to download report.');
+                    return;
+                }
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                const today = new Date().toISOString().split('T')[0];
+                link.href = url;
+                link.download = `operational-report-${today}.csv`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(url);
+            } catch (error) {
+                console.error('Error downloading report CSV:', error);
+                alert('Unexpected error downloading report.');
+            }
+        }
+
+        async function saveBackupComment(jobId) {
+            if ((currentRole || '').toLowerCase() !== 'it staff') return;
+            const textarea = document.getElementById(`backup-comment-${jobId}`);
+            if (!textarea) return;
+            const comment = textarea.value;
+            try {
+                const response = await fetch(`${API_BASE}/monitoring/backup/comment`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jobId, comment })
+                });
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Unable to save comment.');
+                    return;
+                }
+                loadBackup();
+                loadAuditLog();
+            } catch (error) {
+                console.error('Error saving backup comment:', error);
+                alert('Unexpected error saving comment.');
+            }
+        }
+
+        async function loadAssetLogs() {
+            if ((currentRole || '').toLowerCase() !== 'admin') return;
+            try {
+                const response = await fetch(`${API_BASE}/assets/logs`);
+                if (!response.ok) {
+                    if (response.status === 403) {
+                        document.getElementById('assetLogsSection').classList.add('hidden');
+                    }
+                    return;
+                }
+                const logs = await response.json();
+                const tbody = document.getElementById('assetLogsTableBody');
+                const emptyState = document.getElementById('assetLogsEmptyState');
+                if (!tbody) return;
+                tbody.innerHTML = '';
+                if (!Array.isArray(logs) || logs.length === 0) {
+                    if (emptyState) emptyState.classList.remove('hidden');
+                    return;
+                }
+                if (emptyState) emptyState.classList.add('hidden');
+
+                logs.forEach(log => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${log.timestamp}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm font-medium text-gray-900">${log.assetId}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${log.action}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${log.assetType || '-'}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${log.assignedUser || '-'}</td>
+                        <td class="px-3 sm:px-6 py-4 text-xs sm:text-sm text-gray-500">${log.details || '-'}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading asset logs:', error);
+            }
+        }
+
+        async function deleteHardware(deviceId) {
+            if ((currentRole || '').toLowerCase() !== 'admin') return;
+            if (!confirm(`Delete hardware record ${deviceId}?`)) return;
+            try {
+                const response = await fetch(`${API_BASE}/monitoring/hardware?deviceId=${encodeURIComponent(deviceId)}`, {
+                    method: 'DELETE'
+                });
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Unable to delete hardware record.');
+                    return;
+                }
+                loadHardware();
+                loadDashboard();
+                loadAuditLog();
+            } catch (error) {
+                console.error('Error deleting hardware record:', error);
+                alert('Unexpected error deleting hardware record.');
+            }
+        }
+
+        async function deleteNetwork(deviceId) {
+            if ((currentRole || '').toLowerCase() !== 'admin') return;
+            if (!confirm(`Delete network record ${deviceId}?`)) return;
+            try {
+                const response = await fetch(`${API_BASE}/monitoring/network?deviceId=${encodeURIComponent(deviceId)}`, {
+                    method: 'DELETE'
+                });
+                if (!response.ok) {
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Unable to delete network record.');
+                    return;
+                }
+                loadNetwork();
+                loadDashboard();
+                loadAuditLog();
+            } catch (error) {
+                console.error('Error deleting network record:', error);
+                alert('Unexpected error deleting network record.');
+            }
+        }
+
+        function formatDateTimeLocalValue(value) {
+            if (!value) return null;
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return null;
+            const pad = (num) => String(num).padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+        }
+
+        function renderCriticalAlerts(hardwareAlerts, networkAlerts, licenseAlerts) {
+            const section = document.getElementById('criticalAlertsSection');
+            const content = document.getElementById('criticalAlertsContent');
+            if (!section || !content) return;
+
+            const role = (currentRole || '').toLowerCase();
+            const canViewAlerts = role === 'admin' || role === 'it staff';
+            if (!canViewAlerts) {
+                section.classList.add('hidden');
+                content.innerHTML = '<p class="text-sm text-gray-500">No active alerts.</p>';
+                return;
+            }
+
+            section.classList.remove('hidden');
+
+            const hasAlerts = (
+                (hardwareAlerts && hardwareAlerts.length > 0) ||
+                (networkAlerts && networkAlerts.length > 0) ||
+                (licenseAlerts && licenseAlerts.length > 0)
+            );
+            if (!hasAlerts) {
+                content.innerHTML = '<p class="text-sm text-gray-500">No active alerts.</p>';
+                return;
+            }
+
+            content.innerHTML = '';
+
+            if (hardwareAlerts && hardwareAlerts.length > 0) {
+                const hardwareCard = document.createElement('div');
+                hardwareCard.className = 'border border-red-200 bg-red-50 rounded-lg p-4';
+                const items = hardwareAlerts.map(alert => `
+                    <li class="text-sm text-red-700">
+                        <span class="font-semibold">${alert.deviceId}</span> -
+                        Status: ALERT -
+                        CPU ${alert.cpuLoad}% / Memory ${alert.memoryUtil}% -
+                        Overheating: ${alert.isOverheating ? 'Yes' : 'No'} -
+                        Last Check: ${alert.lastCheck}
+                    </li>
+                `).join('');
+                hardwareCard.innerHTML = `
+                    <h3 class="text-sm font-semibold text-red-800 mb-2">Hardware Alerts</h3>
+                    <ul class="space-y-1">
+                        ${items}
+                    </ul>
+                `;
+                content.appendChild(hardwareCard);
+            }
+
+            if (networkAlerts && networkAlerts.length > 0) {
+                const networkCard = document.createElement('div');
+                networkCard.className = 'border border-yellow-200 bg-yellow-50 rounded-lg p-4';
+                const items = networkAlerts.map(alert => `
+                    <li class="text-sm text-yellow-800">
+                        <span class="font-semibold">${alert.deviceId}</span> -
+                        Status: ISSUE -
+                        Bandwidth ${alert.bandwidthMB} MB -
+                        Downtime: ${alert.isDowntime ? 'Yes' : 'No'} -
+                        Abnormal Traffic: ${alert.abnormalTraffic ? 'Yes' : 'No'}
+                    </li>
+                `).join('');
+                networkCard.innerHTML = `
+                    <h3 class="text-sm font-semibold text-yellow-800 mb-2">Network Alerts</h3>
+                    <ul class="space-y-1">
+                        ${items}
+                    </ul>
+                `;
+                content.appendChild(networkCard);
+            }
+
+            if (licenseAlerts && licenseAlerts.length > 0) {
+                const licenseCard = document.createElement('div');
+                licenseCard.className = 'border border-blue-200 bg-blue-50 rounded-lg p-4';
+                const items = licenseAlerts.map(alert => {
+                    let daysLabel = 'Expires soon';
+                    const days = Number(alert.daysUntilExpiry);
+                    if (Number.isFinite(days)) {
+                        if (days < 0) {
+                            daysLabel = `Expired ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} ago`;
+                        } else if (days === 0) {
+                            daysLabel = 'Expires today';
+                        } else if (days === 1) {
+                            daysLabel = '1 day remaining';
+                        } else {
+                            daysLabel = `${days} days remaining`;
+                        }
+                    }
+                    return `
+                        <li class="text-sm text-blue-800">
+                            <span class="font-semibold">${alert.softwareName}</span> -
+                            License ID: ${alert.licenseId} -
+                            Expires: ${alert.expiryDate} -
+                            ${daysLabel}
+                        </li>
+                    `;
+                }).join('');
+                licenseCard.innerHTML = `
+                    <h3 class="text-sm font-semibold text-blue-800 mb-2">License Alerts</h3>
+                    <ul class="space-y-1">
+                        ${items}
+                    </ul>
+                `;
+                content.appendChild(licenseCard);
+            }
+        }
+
+        function populateReportsModal(reportData) {
+            const content = document.getElementById('reportsContent');
+            const generatedAtEl = document.getElementById('reportGeneratedAt');
+            if (!content) return;
+
+            const {
+                assetsReport,
+                softwareLicenseReport,
+                hardwareNetworkReport,
+                backupRecoveryReport,
+                departmentAssetReport,
+                generatedAt
+            } = reportData;
+
+            if (generatedAtEl) {
+                generatedAtEl.textContent = `Generated at: ${generatedAt}`;
+            }
+
+            const formatObjectList = (obj) => {
+                if (!obj || Object.keys(obj).length === 0) {
+                    return '<li class="text-sm text-gray-500">No data available</li>';
+                }
+                return Object.entries(obj)
+                    .map(([key, value]) => `
+                        <li class="flex justify-between text-sm text-gray-700">
+                            <span class="font-medium">${key}</span>
+                            <span>${value}</span>
+                        </li>
+                    `)
+                    .join('');
+            };
+
+            const topDevicesRows = (hardwareNetworkReport?.topBandwidthDevices || [])
+                .map(device => `
+                    <li class="flex justify-between text-sm text-gray-700">
+                        <span class="font-medium">${device.deviceId}</span>
+                        <span>${device.bandwidthMB} MB</span>
+                    </li>
+                `).join('') || '<li class="text-sm text-gray-500">No network data available</li>';
+
+            const staleSystems = (backupRecoveryReport?.systemsWithoutRecentBackup || []);
+
+            content.innerHTML = `
+                <div class="space-y-4">
+                    <section class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">Assets Report</h4>
+                        <ul class="space-y-2">
+                            <li class="flex justify-between text-sm text-gray-700"><span class="font-medium">Total Assets</span><span>${assetsReport?.totalAssets ?? 0}</span></li>
+                            <li>
+                                <p class="text-sm font-medium text-gray-700 mb-1">Assets per Department</p>
+                                <ul class="pl-4 space-y-1">
+                                    ${formatObjectList(assetsReport?.assetsPerDepartment)}
+                                </ul>
+                            </li>
+                            <li class="flex justify-between text-sm text-gray-700"><span class="font-medium">Assets Under Maintenance</span><span>${assetsReport?.assetsUnderMaintenance ?? 0}</span></li>
+                            <li class="flex justify-between text-sm text-gray-700"><span class="font-medium">Warranty Expiring (30 days)</span><span>${assetsReport?.assetsExpiringWarrantySoon ?? 0}</span></li>
+                        </ul>
+                    </section>
+
+                    <section class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">Software License Report</h4>
+                        <ul class="space-y-2 text-sm text-gray-700">
+                            <li class="flex justify-between"><span class="font-medium">Total Licensed Software</span><span>${softwareLicenseReport?.totalLicensedSoftware ?? 0}</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Active Licenses</span><span>${softwareLicenseReport?.activeLicenses ?? 0}</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Licenses Expiring (30 days)</span><span>${softwareLicenseReport?.licensesExpiringIn30Days ?? 0}</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Expired Licenses</span><span>${softwareLicenseReport?.expiredLicenses ?? 0}</span></li>
+                        </ul>
+                    </section>
+
+                    <section class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">Hardware & Network Monitoring Report</h4>
+                        <ul class="space-y-2 text-sm text-gray-700">
+                            <li class="flex justify-between"><span class="font-medium">Average CPU Load</span><span>${hardwareNetworkReport?.averageCpuLoad ?? 0}%</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Average RAM Utilization</span><span>${hardwareNetworkReport?.averageMemoryUtilization ?? 0}%</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Average Disk Utilization</span><span>${hardwareNetworkReport?.averageDiskUtilization ?? 0}%</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Alerts Triggered Today</span><span>${hardwareNetworkReport?.alertsToday ?? 0}</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Alerts Triggered This Week</span><span>${hardwareNetworkReport?.alertsThisWeek ?? 0}</span></li>
+                            <li>
+                                <p class="font-medium text-sm text-gray-700 mb-1">Top 5 Devices by Bandwidth Usage</p>
+                                <ul class="pl-4 space-y-1">
+                                    ${topDevicesRows}
+                                </ul>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <section class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">Backup & Recovery Report</h4>
+                        <ul class="space-y-2 text-sm text-gray-700">
+                            <li class="flex justify-between"><span class="font-medium">Backups Run This Week</span><span>${backupRecoveryReport?.backupsRunThisWeek ?? 0}</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Successful Backups</span><span>${backupRecoveryReport?.successfulBackups ?? 0}</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Failed Backups</span><span>${backupRecoveryReport?.failedBackups ?? 0}</span></li>
+                            <li class="flex justify-between"><span class="font-medium">Missed Backups</span><span>${backupRecoveryReport?.missedBackups ?? 0}</span></li>
+                            <li>
+                                <p class="font-medium text-sm text-gray-700 mb-1">Systems without Recent Backup (&gt; 7 days)</p>
+                                <ul class="pl-4 space-y-1">
+                                    ${
+                                        staleSystems.length
+                                            ? staleSystems.map(assetId => `<li>${assetId}</li>`).join('')
+                                            : '<li class="text-sm text-gray-500">All systems backed up recently.</li>'
+                                    }
+                                </ul>
+                            </li>
+                        </ul>
+                    </section>
+
+                    <section class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="text-lg font-semibold text-gray-800 mb-3">Department Asset Utilization</h4>
+                        <ul class="pl-4 space-y-1">
+                            ${formatObjectList(departmentAssetReport?.assetsPerDepartment)}
+                        </ul>
+                    </section>
+                </div>
+            `;
+        }
+
+        // Audit Log
+        async function loadAuditLog() {
+            try {
+                const response = await fetch(`${API_BASE}/audit-log`);
+                if (response.status === 403) {
+                    document.getElementById('auditLog').style.display = 'none';
+                    auditLogs = [];
+                    auditLogPage = 0;
+                    renderAuditLog();
+                    return;
+                }
+                auditLogs = await response.json();
+                auditLogPage = 0;
+                renderAuditLog();
+            } catch (error) {
+                console.error('Error loading audit log:', error);
+            }
+        }
+
+        function renderAuditLog() {
+                const tbody = document.getElementById('auditLogTableBody');
+            const emptyState = document.getElementById('auditLogEmptyState');
+            const pageInfo = document.getElementById('auditPageInfo');
+            const prevBtn = document.getElementById('auditPrevBtn');
+            const nextBtn = document.getElementById('auditNextBtn');
+            if (!tbody) {
+                return;
+            }
+
+                tbody.innerHTML = '';
+            if (!Array.isArray(auditLogs) || auditLogs.length === 0) {
+                if (emptyState) emptyState.classList.remove('hidden');
+                if (pageInfo) pageInfo.textContent = 'No entries';
+                if (prevBtn) prevBtn.disabled = true;
+                if (nextBtn) nextBtn.disabled = true;
+                return;
+            }
+
+            if (emptyState) emptyState.classList.add('hidden');
+
+            const totalPages = Math.max(1, Math.ceil(auditLogs.length / AUDIT_LOG_PAGE_SIZE));
+            auditLogPage = Math.min(auditLogPage, totalPages - 1);
+
+            const start = auditLogPage * AUDIT_LOG_PAGE_SIZE;
+            const pageItems = auditLogs.slice(start, start + AUDIT_LOG_PAGE_SIZE);
+
+            pageItems.forEach(log => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${log.timestamp}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${log.userRole}</td>
+                        <td class="px-3 sm:px-6 py-4 whitespace-nowrap text-xs sm:text-sm text-gray-500">${log.action}</td>
+                        <td class="px-3 sm:px-6 py-4 text-xs sm:text-sm text-gray-500">${log.details}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+            if (pageInfo) {
+                pageInfo.textContent = `Page ${auditLogPage + 1} of ${totalPages}`;
+            }
+            if (prevBtn) prevBtn.disabled = auditLogPage === 0;
+            if (nextBtn) nextBtn.disabled = auditLogPage >= totalPages - 1;
+        }
+
+        function loadAllData() {
+            const roleLower = (currentRole || '').toLowerCase();
+            if (roleLower === 'employee') {
+                loadAssets();
+                return;
+            }
+            loadDashboard();
+            loadAnalytics();
+            loadAssets();
+            loadLicenses();
+            loadHardware();
+            loadNetwork();
+            loadBackup();
+            if (roleLower === 'it staff') {
+                loadComplaints();
+            }
+            if ((currentRole || '').toLowerCase() === 'admin') {
+                loadUsers();
+                loadAssetLogs();
+                if (auditLogs.length === 0) {
+            loadAuditLog();
+                } else {
+                    renderAuditLog();
+                }
+            }
+        }
+
+        // Event Listeners
+        function setupEventListeners() {
+            // Login form
+            document.getElementById('loginForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const username = document.getElementById('loginUsername').value;
+                const password = document.getElementById('loginPassword').value;
+                const mfaCode = document.getElementById('mfaCode').value;
+                login(username, password, mfaCode);
+            });
+
+            // Logout
+            document.getElementById('logoutBtn').addEventListener('click', logout);
+
+            // Asset modal
+            document.getElementById('addAssetBtn').addEventListener('click', () => openAssetModal('create'));
+            document.getElementById('cancelAssetBtn').addEventListener('click', () => {
+                document.getElementById('assetModal').classList.add('hidden');
+            });
+            document.getElementById('assetForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const action = document.getElementById('assetAction').value;
+                    const data = {
+                        action,
+                        assetId: document.getElementById('assetId').value,
+                        assetType: document.getElementById('assetType').value,
+                        assignedUser: document.getElementById('assignedUser').value,
+                        purchaseDate: document.getElementById('purchaseDate').value,
+                        warrantyExpiryDate: document.getElementById('warrantyExpiryDate').value,
+                        department: document.getElementById('assetDepartment').value,
+                        status: document.getElementById('assetStatus').value
+                    };
+
+                try {
+                    await fetch(`${API_BASE}/assets`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    document.getElementById('assetModal').classList.add('hidden');
+                    loadAssets();
+                    loadDashboard();
+                    loadAuditLog();
+                } catch (error) {
+                    console.error('Error saving asset:', error);
+                    alert('Error saving asset');
+                }
+            });
+
+            const downloadEmployeeAssetsBtn = document.getElementById('downloadEmployeeAssetsBtn');
+            if (downloadEmployeeAssetsBtn) {
+                downloadEmployeeAssetsBtn.addEventListener('click', downloadEmployeeAssetsCsv);
+            }
+
+            const employeeComplaintForm = document.getElementById('employeeComplaintForm');
+            if (employeeComplaintForm) {
+                employeeComplaintForm.addEventListener('submit', submitEmployeeComplaint);
+            }
+
+            // License modal
+            document.getElementById('addLicenseBtn').addEventListener('click', () => openLicenseModal('create'));
+            document.getElementById('cancelLicenseBtn').addEventListener('click', () => {
+                document.getElementById('licenseModal').classList.add('hidden');
+            });
+            document.getElementById('licenseForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const action = document.getElementById('licenseAction').value;
+                    const data = {
+                        action,
+                        licenseId: document.getElementById('licenseId').value,
+                        softwareName: document.getElementById('softwareName').value,
+                        licenseKey: document.getElementById('licenseKey').value,
+                        totalSeats: parseInt(document.getElementById('totalSeats').value),
+                        usedSeats: parseInt(document.getElementById('usedSeats').value),
+                        expiryDate: document.getElementById('expiryDate').value,
+                        complianceStatus: document.getElementById('complianceStatus').value
+                    };
+
+                try {
+                    await fetch(`${API_BASE}/licenses`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    document.getElementById('licenseModal').classList.add('hidden');
+                    loadLicenses();
+                    loadDashboard();
+                    loadAuditLog();
+                } catch (error) {
+                    console.error('Error saving license:', error);
+                    alert('Error saving license');
+                }
+            });
+
+            // QR Modal
+            document.getElementById('closeQrModal').addEventListener('click', () => {
+                document.getElementById('qrModal').classList.add('hidden');
+            });
+
+            const closeUserAssetsBtn = document.getElementById('closeUserAssetsModal');
+            if (closeUserAssetsBtn) {
+                closeUserAssetsBtn.addEventListener('click', () => {
+                    document.getElementById('userAssetsModal').classList.add('hidden');
+                });
+            }
+
+            const reportsBtn = document.getElementById('generateReportBtn');
+            if (reportsBtn) {
+                reportsBtn.addEventListener('click', generateReports);
+            }
+            const downloadReportCsvBtn = document.getElementById('downloadReportCsvBtn');
+            if (downloadReportCsvBtn) {
+                downloadReportCsvBtn.addEventListener('click', downloadReportsCsv);
+            }
+            const closeReportsBtn = document.getElementById('closeReportsModal');
+            if (closeReportsBtn) {
+                closeReportsBtn.addEventListener('click', () => {
+                    document.getElementById('reportsModal').classList.add('hidden');
+                });
+            }
+            const auditPrevBtn = document.getElementById('auditPrevBtn');
+            if (auditPrevBtn) {
+                auditPrevBtn.addEventListener('click', () => {
+                    if (auditLogPage > 0) {
+                        auditLogPage -= 1;
+                        renderAuditLog();
+                    }
+                });
+            }
+            const auditNextBtn = document.getElementById('auditNextBtn');
+            if (auditNextBtn) {
+                auditNextBtn.addEventListener('click', () => {
+                    const totalPages = Math.max(1, Math.ceil(auditLogs.length / AUDIT_LOG_PAGE_SIZE));
+                    if (auditLogPage < totalPages - 1) {
+                        auditLogPage += 1;
+                        renderAuditLog();
+                    }
+                });
+            }
+            const assetFilterApplyBtn = document.getElementById('assetFilterApply');
+            if (assetFilterApplyBtn) {
+                assetFilterApplyBtn.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    loadAssets();
+                });
+            }
+            const assetFilterType = document.getElementById('assetFilterType');
+            if (assetFilterType) {
+                assetFilterType.addEventListener('keypress', (event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        loadAssets();
+                    }
+                });
+            }
+            const assetFilterUser = document.getElementById('assetFilterUser');
+            if (assetFilterUser) {
+                assetFilterUser.addEventListener('keypress', (event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        loadAssets();
+                    }
+                });
+            }
+            const addHardwareBtn = document.getElementById('addHardwareBtn');
+            if (addHardwareBtn) {
+                addHardwareBtn.addEventListener('click', openHardwareModal);
+            }
+            const cancelHardwareBtn = document.getElementById('cancelHardwareBtn');
+            if (cancelHardwareBtn) {
+                cancelHardwareBtn.addEventListener('click', () => {
+                    document.getElementById('hardwareModal').classList.add('hidden');
+                });
+            }
+            const hardwareForm = document.getElementById('hardwareForm');
+            if (hardwareForm) {
+                hardwareForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const payload = {
+                        deviceId: document.getElementById('hardwareDeviceId').value,
+                        cpuLoad: parseInt(document.getElementById('hardwareCpuLoad').value, 10),
+                        memoryUtil: parseInt(document.getElementById('hardwareMemoryUtil').value, 10),
+                        isOverheating: document.getElementById('hardwareOverheating').checked,
+                    };
+                    const lastCheckValue = formatDateTimeLocalValue(document.getElementById('hardwareLastCheck').value);
+                    if (lastCheckValue) {
+                        payload.lastCheck = lastCheckValue;
+                    }
+                    try {
+                        const response = await fetch(`${API_BASE}/monitoring/hardware`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                        });
+                        if (!response.ok) {
+                            const data = await response.json().catch(() => ({}));
+                            alert(data.error || 'Unable to add hardware record.');
+                            return;
+                        }
+                        hardwareForm.reset();
+                        document.getElementById('hardwareModal').classList.add('hidden');
+                        loadHardware();
+                    loadDashboard();
+                        loadAuditLog();
+                    } catch (error) {
+                        console.error('Error adding hardware record:', error);
+                        alert('Unexpected error adding hardware record.');
+                    }
+                });
+            }
+            const addNetworkBtn = document.getElementById('addNetworkBtn');
+            if (addNetworkBtn) {
+                addNetworkBtn.addEventListener('click', openNetworkModal);
+            }
+            const cancelNetworkBtn = document.getElementById('cancelNetworkBtn');
+            if (cancelNetworkBtn) {
+                cancelNetworkBtn.addEventListener('click', () => {
+                    document.getElementById('networkModal').classList.add('hidden');
+                });
+            }
+            const networkForm = document.getElementById('networkForm');
+            if (networkForm) {
+                networkForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const payload = {
+                        deviceId: document.getElementById('networkDeviceId').value,
+                        bandwidthMB: parseInt(document.getElementById('networkBandwidth').value, 10),
+                        isDowntime: document.getElementById('networkDowntime').checked,
+                        abnormalTraffic: document.getElementById('networkAbnormalTraffic').checked,
+                    };
+                    try {
+                        const response = await fetch(`${API_BASE}/monitoring/network`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                        });
+                        if (!response.ok) {
+                            const data = await response.json().catch(() => ({}));
+                            alert(data.error || 'Unable to add network record.');
+                            return;
+                        }
+                        networkForm.reset();
+                        document.getElementById('networkModal').classList.add('hidden');
+                        loadNetwork();
+                    loadDashboard();
+                        loadAuditLog();
+                    } catch (error) {
+                        console.error('Error adding network record:', error);
+                        alert('Unexpected error adding network record.');
+                    }
+                });
+            }
+
+            // User management form
+            const userForm = document.getElementById('userCreateForm');
+            if (userForm) {
+                userForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    if (currentRole !== 'Admin') {
+                        setUserMessage('Only admins can create users.', 'error');
+                        return;
+                    }
+
+                    const payload = {
+                        username: document.getElementById('userCreateUsername').value.trim(),
+                        name: document.getElementById('userCreateName').value.trim(),
+                        password: document.getElementById('userCreatePassword').value,
+                        role: document.getElementById('userCreateRole').value,
+                        requiresMFA: document.getElementById('userCreateMfa').checked
+                    };
+
+                    if (!payload.username || !payload.password) {
+                        setUserMessage('Username and password are required.', 'error');
+                        return;
+                    }
+
+                    try {
+                        const response = await fetch(`${API_BASE}/users`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        const data = await response.json();
+
+                        if (!response.ok) {
+                            setUserMessage(data.error || 'Failed to create user.', 'error');
+                            return;
+                        }
+
+                        userForm.reset();
+                        document.getElementById('userCreateRole').value = 'IT Staff';
+                        setUserMessage(`User "${data.username}" created successfully.`, 'success');
+                        loadUsers();
+                        loadAuditLog();
+                    } catch (error) {
+                        console.error('Error creating user:', error);
+                        setUserMessage('Unexpected error creating user.', 'error');
+                    }
+                });
+            }
+        }
+
+        // Make functions global for onclick handlers
+        window.editAsset = editAsset;
+        window.deleteAsset = deleteAsset;
+        window.editLicense = editLicense;
+        window.deleteLicense = deleteLicense;
+        window.generateQR = generateQR;
+        window.saveBackupComment = saveBackupComment;
+        window.deleteHardware = deleteHardware;
+        window.deleteNetwork = deleteNetwork;
+    </script>
+</body>
+</html>
